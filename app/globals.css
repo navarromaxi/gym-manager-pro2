@@ -100,6 +100,36 @@
   }
 }
 
+/* El alta de interesados usa una superficie oscura incluso con el tema claro. */
+.prospect-create-dialog input,
+.prospect-create-dialog textarea,
+.prospect-create-dialog [role="combobox"] {
+  color-scheme: dark;
+  background-color: #1e293b;
+  color: #f8fafc;
+  border: 1px solid #64748b;
+  border-radius: 0.375rem;
+  padding: 0.5rem 0.75rem;
+}
+
+.prospect-create-dialog input::placeholder,
+.prospect-create-dialog textarea::placeholder,
+.prospect-create-dialog .text-muted-foreground {
+  color: #cbd5e1;
+}
+
+.prospect-create-dialog input:focus-visible,
+.prospect-create-dialog textarea:focus-visible,
+.prospect-create-dialog [role="combobox"]:focus-visible {
+  outline: 2px solid #60a5fa;
+  outline-offset: 2px;
+}
+
+.prospect-create-dialog input:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
 /* Custom warning badge style */
 .badge-warning {
   background-color: hsl(var(--warning));

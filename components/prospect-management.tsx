@@ -1077,7 +1077,7 @@ export function ProspectManagement({
               Nuevo Interesado
             </Button>
           </DialogTrigger>
-          <DialogContent className="max-h-[92vh] overflow-y-auto border-0 bg-slate-950 p-0 text-slate-50 shadow-2xl sm:max-w-3xl">
+          <DialogContent className="prospect-create-dialog max-h-[92vh] overflow-y-auto border-0 bg-slate-950 p-0 text-slate-50 shadow-2xl sm:max-w-3xl">
             <DialogHeader className="bg-gradient-to-r from-blue-600 via-indigo-600 to-violet-600 px-6 py-5 text-left text-white">
               <DialogTitle className="text-xl text-white">Agregar Nuevo Interesado</DialogTitle>
               <DialogDescription className="text-blue-100">
