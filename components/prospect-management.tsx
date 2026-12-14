@@ -915,7 +915,7 @@ export function ProspectManagement({
       };
 
       const { description: _memberDescription, ...memberInsert } = newMember;
-      const { error: memberError } = await insertMemberWithFallback(memberInsert);
+      const { error: memberError } = await insertMemberWithFallback({ ...memberInsert, assistant_source_prospect_id: convertingProspect.id });
       if (memberError) throw memberError;
 
       // 2. Crear el pago inicial
