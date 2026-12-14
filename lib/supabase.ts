@@ -239,7 +239,7 @@ async function runMembersWriteWithFallback<T>(
     }
 
     const missingColumn = extractMissingMembersColumn(result.error)
-    if (!missingColumn || !(missingColumn in payload)) {
+    if (!missingColumn || missingColumn === "assistant_source_prospect_id" || !(missingColumn in payload)) {
       return result
     }
 
