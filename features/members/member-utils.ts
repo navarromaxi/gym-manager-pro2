@@ -2,6 +2,35 @@ import type { CustomPlan, Member, Payment, Plan } from "@/lib/supabase";
 
 export const MEMBERS_PER_BATCH = 10;
 
+export const getComplementFilterIndex = (customPlans: CustomPlan[], gymId: string, now = new Date()) => {
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const names = new Map<string, string>();
+  const memberIdsByName = new Map<string, Set<string>>();
+
+  for (const plan of customPlans) {
+    if (plan.gym_id !== gymId) continue;
+    const label = plan.name?.trim().replace(/\s+/g, " ");
+    if (!label) continue;
+    const key = label.toLocaleLowerCase("es");
+    if (!names.has(key)) names.set(key, label);
+
+    const end = toLocalDate(plan.end_date).getTime();
+    const start = plan.start_date ? toLocalDate(plan.start_date).getTime() : null;
+    if (!plan.is_active || !Number.isFinite(end) || end < today) continue;
+    if (start !== null && (!Number.isFinite(start) || start > today)) continue;
+
+    const ids = memberIdsByName.get(key) ?? new Set<string>();
+    ids.add(plan.member_id);
+    memberIdsByName.set(key, ids);
+  }
+
+  return {
+    options: Array.from(names, ([value, label]) => ({ value, label }))
+      .sort((a, b) => a.label.localeCompare(b.label, "es")),
+    memberIdsByName,
+  };
+};
+
 export type MemberSortOption =
   | "recent_activity_desc"
   | "plan_end_asc"

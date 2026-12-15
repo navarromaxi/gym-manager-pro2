@@ -54,6 +54,7 @@ import {
   filterMembers,
   getLatestPlanStartDateByMember,
   getLatestCustomPlanByMember,
+  getComplementFilterIndex,
   getMembersToFollowUp,
   getExpiringCustomPlans,
   getExpiringMembers,
@@ -128,6 +129,7 @@ export function MemberManagement({
 
   const [statusFilter, setStatusFilter] = useState(initialFilter);
   const [planFilter, setPlanFilter] = useState("all");
+  const [complementFilter, setComplementFilter] = useState("all");
   const [sortOption, setSortOption] = useState<MemberSortOption>(
     "recent_activity_desc"
   );
@@ -164,6 +166,11 @@ export function MemberManagement({
   const latestCustomPlanByMember = useMemo(
     () => getLatestCustomPlanByMember(customPlans),
     [customPlans]
+  );
+
+  const complementFilterIndex = useMemo(
+    () => getComplementFilterIndex(customPlans, gymId),
+    [customPlans, gymId]
   );
 
   const selectedPlanForNewMember = useMemo(() => {
@@ -252,11 +259,16 @@ export function MemberManagement({
       expiringCustomPlanMemberIds,
       hasOverduePartialInstallment,
     });
-    if (planFilter === "all") return membersByStatusAndSearch;
+    const membersByComplement = complementFilter === "all"
+      ? membersByStatusAndSearch
+      : membersByStatusAndSearch.filter((member) =>
+          complementFilterIndex.memberIdsByName.get(complementFilter.slice(5))?.has(member.id)
+        );
+    if (planFilter === "all") return membersByComplement;
     if (planFilter === "without_plan") {
-      return membersByStatusAndSearch.filter((member) => !member.plan?.trim());
+      return membersByComplement.filter((member) => !member.plan?.trim());
     }
-    return membersByStatusAndSearch.filter(
+    return membersByComplement.filter(
       (member) => member.plan?.trim() === planFilter
     );
   }, [
@@ -267,11 +279,13 @@ export function MemberManagement({
     longTermFollowUpMemberIds,
     followUpMemberIds,
     planFilter,
+    complementFilter,
+    complementFilterIndex,
   ]);
 
   useEffect(() => {
     setVisibleCount(MEMBERS_PER_BATCH);
-  }, [debouncedSearch, sortOption, statusFilter, planFilter]);
+  }, [debouncedSearch, sortOption, statusFilter, planFilter, complementFilter]);
 
   const hasActiveSearch = debouncedSearch.length > 0;
   const totalFiltered = filteredMembers.length;
@@ -1135,6 +1149,7 @@ export function MemberManagement({
                 setSortOption("recent_activity_desc");
                 setStatusFilter("all");
                 setPlanFilter("all");
+                setComplementFilter("all");
               }}
             >
               <RotateCcw className="mr-2 h-3.5 w-3.5" />
@@ -1143,7 +1158,7 @@ export function MemberManagement({
           </div>
         </CardHeader>
         <CardContent className="bg-gradient-to-br from-slate-950 via-slate-950 to-emerald-950/70 p-5">
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-[1.7fr_1fr_1fr_1fr]">
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
             <div className="rounded-xl border-2 border-slate-300 bg-white p-3 shadow-sm">
               <Label htmlFor="member-search" className="mb-2 block text-sm font-semibold text-slate-900">Buscar socio</Label>
               <div className="relative">
@@ -1191,7 +1206,7 @@ export function MemberManagement({
               </Select>
             </div>
             <div className="rounded-xl border-2 border-slate-300 bg-white p-3 shadow-sm">
-              <Label htmlFor="member-plan" className="mb-2 block text-sm font-semibold text-slate-900">Plan</Label>
+              <Label htmlFor="member-plan" className="mb-2 block text-sm font-semibold text-slate-900">Plan principal</Label>
               <Select value={planFilter} onValueChange={setPlanFilter}>
                 <SelectTrigger id="member-plan" className="h-11 w-full border-2 border-slate-400 bg-white text-slate-900 hover:border-teal-600 focus:border-teal-600 focus:ring-teal-600 [&>svg]:text-slate-600 [&>svg]:opacity-100"><SelectValue placeholder="Tipo de plan" /></SelectTrigger>
                 <SelectContent className="border-slate-300 bg-white text-slate-900 [&_[role=option]:focus]:bg-teal-50 [&_[role=option]:focus]:text-slate-900">
@@ -1200,6 +1215,19 @@ export function MemberManagement({
                   {availablePlanNames.map((planName) => <SelectItem key={planName} value={planName}>{planName}</SelectItem>)}
                 </SelectContent>
               </Select>
+            </div>
+            <div className="rounded-xl border-2 border-slate-300 bg-white p-3 shadow-sm">
+              <Label htmlFor="member-complement" className="mb-2 block text-sm font-semibold text-slate-900">Plan complementario</Label>
+              <Select value={complementFilter} onValueChange={setComplementFilter}>
+                <SelectTrigger id="member-complement" aria-describedby="member-complement-help" className="h-11 w-full border-2 border-slate-400 bg-white text-slate-900 hover:border-teal-600 focus:border-teal-600 focus:ring-teal-600 [&>svg]:text-slate-600 [&>svg]:opacity-100"><SelectValue placeholder="Todos los complementos" /></SelectTrigger>
+                <SelectContent className="border-slate-300 bg-white text-slate-900 [&_[role=option]:focus]:bg-teal-50 [&_[role=option]:focus]:text-slate-900">
+                  <SelectItem value="all">Todos los complementos</SelectItem>
+                  {complementFilterIndex.options.map(({ value, label }) => (
+                    <SelectItem key={value} value={`plan:${value}`}>{label}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p id="member-complement-help" className="mt-2 text-xs text-slate-600">Al elegir un complemento, se muestran socios que lo tienen vigente.</p>
             </div>
           </div>
         </CardContent>
