@@ -2,7 +2,9 @@ import type { CustomPlan, Member, Payment, Plan } from "@/lib/supabase";
 
 export const MEMBERS_PER_BATCH = 10;
 
-export const getComplementFilterIndex = (customPlans: CustomPlan[], gymId: string, now = new Date()) => {
+export type ComplementStatusFilter = "current" | "all" | "expired";
+
+export const getComplementFilterIndex = (customPlans: CustomPlan[], gymId: string, now = new Date(), status: ComplementStatusFilter = "current") => {
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
   const names = new Map<string, string>();
   const memberIdsByName = new Map<string, Set<string>>();
@@ -16,8 +18,11 @@ export const getComplementFilterIndex = (customPlans: CustomPlan[], gymId: strin
 
     const end = toLocalDate(plan.end_date).getTime();
     const start = plan.start_date ? toLocalDate(plan.start_date).getTime() : null;
-    if (!plan.is_active || !Number.isFinite(end) || end < today) continue;
-    if (start !== null && (!Number.isFinite(start) || start > today)) continue;
+    if (status === "current") {
+      if (!plan.is_active || !Number.isFinite(end) || end < today) continue;
+      if (start !== null && (!Number.isFinite(start) || start > today)) continue;
+    }
+    if (status === "expired" && (!Number.isFinite(end) || end >= today)) continue;
 
     const ids = memberIdsByName.get(key) ?? new Set<string>();
     ids.add(plan.member_id);

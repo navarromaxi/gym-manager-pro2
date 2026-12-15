@@ -16,6 +16,28 @@ const plan = (member_id, overrides = {}) => ({
   start_date: "2026-12-01", end_date: "2026-12-31", ...overrides,
 });
 
+test("all states includes historical, disabled and future records without duplicating members", () => {
+  const index = getComplementFilterIndex([
+    plan("renewed", { end_date: "2025-01-01" }), plan("renewed"),
+    plan("disabled", { is_active: false }),
+    plan("future", { start_date: "2027-01-01" }),
+    plan("other-gym", { gym_id: "other" }),
+  ], "gym", today, "all");
+  assert.deepEqual(Array.from(index.memberIdsByName.get("pilates")), ["renewed", "disabled", "future"]);
+});
+
+test("expired includes past periods even after renewal, but not today's expiration or another complement", () => {
+  const index = getComplementFilterIndex([
+    plan("renewed", { end_date: "2025-01-01" }), plan("renewed"),
+    plan("expired", { end_date: "2026-12-14", is_active: false }),
+    plan("today", { end_date: "2026-12-15" }),
+    plan("current"), plan("invalid", { end_date: "invalid" }),
+    plan("other", { name: "Yoga", end_date: "2025-01-01" }),
+  ], "gym", today, "expired");
+  assert.deepEqual(Array.from(index.memberIdsByName.get("pilates")), ["renewed", "expired"]);
+  assert.deepEqual(Array.from(index.memberIdsByName.get("yoga")), ["other"]);
+});
+
 test("includes current complements through the end date and excludes expired, future and disabled ones", () => {
   const index = getComplementFilterIndex([
     plan("current"), plan("ends-today", { end_date: "2026-12-15" }),

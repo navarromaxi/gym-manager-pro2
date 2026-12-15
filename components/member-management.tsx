@@ -55,6 +55,7 @@ import {
   getLatestPlanStartDateByMember,
   getLatestCustomPlanByMember,
   getComplementFilterIndex,
+  type ComplementStatusFilter,
   getMembersToFollowUp,
   getExpiringCustomPlans,
   getExpiringMembers,
@@ -130,6 +131,7 @@ export function MemberManagement({
   const [statusFilter, setStatusFilter] = useState(initialFilter);
   const [planFilter, setPlanFilter] = useState("all");
   const [complementFilter, setComplementFilter] = useState("all");
+  const [complementStatusFilter, setComplementStatusFilter] = useState<ComplementStatusFilter>("current");
   const [sortOption, setSortOption] = useState<MemberSortOption>(
     "recent_activity_desc"
   );
@@ -169,8 +171,8 @@ export function MemberManagement({
   );
 
   const complementFilterIndex = useMemo(
-    () => getComplementFilterIndex(customPlans, gymId),
-    [customPlans, gymId]
+    () => getComplementFilterIndex(customPlans, gymId, new Date(), complementStatusFilter),
+    [customPlans, gymId, complementStatusFilter]
   );
 
   const selectedPlanForNewMember = useMemo(() => {
@@ -285,7 +287,7 @@ export function MemberManagement({
 
   useEffect(() => {
     setVisibleCount(MEMBERS_PER_BATCH);
-  }, [debouncedSearch, sortOption, statusFilter, planFilter, complementFilter]);
+  }, [debouncedSearch, sortOption, statusFilter, planFilter, complementFilter, complementStatusFilter]);
 
   const hasActiveSearch = debouncedSearch.length > 0;
   const totalFiltered = filteredMembers.length;
@@ -1150,6 +1152,7 @@ export function MemberManagement({
                 setStatusFilter("all");
                 setPlanFilter("all");
                 setComplementFilter("all");
+                setComplementStatusFilter("current");
               }}
             >
               <RotateCcw className="mr-2 h-3.5 w-3.5" />
@@ -1227,7 +1230,24 @@ export function MemberManagement({
                   ))}
                 </SelectContent>
               </Select>
-              <p id="member-complement-help" className="mt-2 text-xs text-slate-600">Al elegir un complemento, se muestran socios que lo tienen vigente.</p>
+              <p id="member-complement-help" className="mt-2 text-xs text-slate-600">Elegí un complemento y su estado para filtrar socios.</p>
+            </div>
+            <div className="rounded-xl border-2 border-slate-300 bg-white p-3 shadow-sm">
+              <Label htmlFor="member-complement-status" className="mb-2 block text-sm font-semibold text-slate-900">Estado del complemento</Label>
+              <Select value={complementStatusFilter} onValueChange={(value) => setComplementStatusFilter(value as ComplementStatusFilter)} disabled={complementFilter === "all"}>
+                <SelectTrigger id="member-complement-status" aria-describedby="member-complement-status-help" className="h-11 w-full border-2 border-slate-400 bg-white text-slate-900 hover:border-teal-600 focus:border-teal-600 focus:ring-teal-600 [&>svg]:text-slate-600 [&>svg]:opacity-100"><SelectValue /></SelectTrigger>
+                <SelectContent className="border-slate-300 bg-white text-slate-900 [&_[role=option]:focus]:bg-teal-50 [&_[role=option]:focus]:text-slate-900">
+                  <SelectItem value="current">Vigentes</SelectItem>
+                  <SelectItem value="all">Todos</SelectItem>
+                  <SelectItem value="expired">Vencidos</SelectItem>
+                </SelectContent>
+              </Select>
+              <p id="member-complement-status-help" className="mt-2 text-xs text-slate-600">
+                {complementFilter === "all" ? "Elegí un plan complementario para filtrar por estado."
+                  : complementStatusFilter === "all" ? "Incluye todo el historial, contando a cada socio una sola vez."
+                  : complementStatusFilter === "expired" ? "Incluye socios con períodos vencidos, aunque hayan renovado después."
+                  : "Solo complementos habilitados y vigentes hoy."}
+              </p>
             </div>
           </div>
         </CardContent>
