@@ -20,6 +20,11 @@ import {
 
 import dynamic from "next/dynamic";
 
+const AdministrationManagement = dynamic(
+  () => import("@/components/administration-management").then((m) => m.AdministrationManagement),
+  { ssr: false, loading: () => <div className="p-4">Cargando administración…</div> }
+);
+
 const LoginSystem = dynamic(
   () => import("@/components/login-system").then((m) => m.LoginSystem),
   { ssr: false }
@@ -1301,6 +1306,7 @@ export default function GymManagementSystem() {
               { id: "activities", label: "Actividades", compact: true },
               { id: "reports", label: "Reportes" },
               { id: "invoices", label: "Facturas" },
+              { id: "administration", label: "Administración", compact: true },
             ].map((tab) => (
               <button
                 key={tab.id}
@@ -1328,6 +1334,9 @@ export default function GymManagementSystem() {
       {/* Main Content */}
       <main className="max-w-7xl mx-auto py-6 px-4 sm:px-6 lg:px-8">
         {activeTab === "dashboard" && renderDashboard()}
+        {activeTab === "administration" && gymData?.id && (
+          <AdministrationManagement key={gymData.id} gymId={gymData.id} gymName={gymData.name} plans={plans} onApproved={() => loadData(gymData.id)} />
+        )}
         {activeTab === "members" && (
           <MemberManagement
             members={members}
