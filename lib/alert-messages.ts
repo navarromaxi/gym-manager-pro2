@@ -55,7 +55,7 @@ const dateLabel = (value?: string | null) => {
 export function renderAlertMessage(template: string, member: Member, gymName: string, complement?: CustomPlan) {
   const values: Record<typeof TOKENS[number], string> = {
     nombre: member.name.trim().split(/\s+/)[0] || "socio", nombre_completo: member.name, gimnasio: gymName,
-    plan: member.plan || "sin plan", vencimiento: dateLabel(member.next_payment),
+    plan: member.plan?.replace(/^\s*\d+\s*[-–—]\s*(?=\S)/u, "").trim() || "sin plan", vencimiento: dateLabel(member.next_payment),
     saldo: new Intl.NumberFormat("es-UY", { style: "currency", currency: "UYU" }).format(member.balance_due ?? 0),
     fecha_cuota: dateLabel(member.next_installment_due), complemento: complement?.name ?? "sin complemento en esta alerta",
     vencimiento_complemento: dateLabel(complement?.end_date),
