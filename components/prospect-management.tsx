@@ -1,5 +1,6 @@
 "use client";
 
+import { getRealMemberStatus as getRealStatus } from "@/features/members/member-utils";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -868,25 +869,9 @@ export function ProspectManagement({
           ? nextPaymentISO
           : conversionData.nextInstallmentDue || nextPaymentISO;
 
-      const today = new Date();
-      const diffTime = today.getTime() - nextPayment.getTime();
-      const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-
-      let memberStatus: "active" | "expired" | "inactive" = "active";
-      let inactiveLevel: "green" | "yellow" | "red" | undefined = undefined;
-
-      if (nextPayment > today) {
-        memberStatus = "active";
-      } else if (diffDays > 0) {
-        if (diffDays > 30) {
-          memberStatus = "inactive";
-          inactiveLevel = "yellow";
-        } else {
-          memberStatus = "expired";
-        }
-      } else {
-        memberStatus = "expired";
-      }
+      const memberStatus = getRealStatus({ next_payment: nextPaymentISO } as Member);
+      const inactiveLevel: "green" | "yellow" | "red" | undefined =
+        memberStatus === "inactive" ? "yellow" : undefined;
 
       const memberId = `${gymId}_member_${Date.now()}`;
       const referralSourceValue = conversionData.referralSource

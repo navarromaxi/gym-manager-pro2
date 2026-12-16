@@ -121,3 +121,21 @@ test("migration is repeatable, stores separate club templates and blocks direct 
     }
   } finally { await db.close(); }
 });
+
+test("a plan stays active for the whole day it expires, regardless of the time", () => {
+  for (const [hour, minute] of [[0, 0], [0, 1], [12, 0], [23, 59]]) {
+    class At extends Date { constructor(...args) { super(...(args.length ? args : [2026, 11, 16, hour, minute])); } }
+    const context = { exports: {}, require, Date: At };
+    vm.runInNewContext(ts.transpileModule(fs.readFileSync("features/members/member-utils.ts", "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText, context);
+    const status = (next_payment) => context.exports.getRealMemberStatus({ next_payment });
+    const at = `${hour}:${minute}`;
+    assert.equal(status("2026-12-17"), "active", at);
+    assert.equal(status("2026-12-16"), "active", at);
+    assert.equal(status("2026-12-15"), "expired", at);
+    assert.equal(status("2026-11-16"), "expired", at);
+    assert.equal(status("2026-11-15"), "inactive", at);
+    const today = member("today", { next_payment: "2026-12-16" });
+    assert.equal(context.exports.getExpiringMembers([today], false).length, 1, at);
+    assert.equal(context.exports.getExpiredMembers([today]).length, 0, at);
+  }
+});

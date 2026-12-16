@@ -82,9 +82,11 @@ export const formatDateForAlert = (isoDate: string) => {
 };
 
 export const getRealMemberStatus = (member: Member): "active" | "expired" | "inactive" => {
+  // Se comparan días calendario: el plan sigue activo durante todo el día en que vence.
   const today = new Date();
+  today.setHours(0, 0, 0, 0);
   const next = toLocalDate(member.next_payment);
-  const diffDays = Math.ceil((today.getTime() - next.getTime()) / 86400000);
+  const diffDays = Math.round((today.getTime() - next.getTime()) / 86400000);
 
   if (diffDays <= 0) return "active";
   if (diffDays <= 30) return "expired";

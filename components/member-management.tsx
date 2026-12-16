@@ -401,25 +401,9 @@ export function MemberManagement({
           ? nextPaymentISO
           : newMember.nextInstallmentDue || nextPaymentISO;
 
-      const today = new Date();
-      const diffTime = today.getTime() - nextPayment.getTime();
-      const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-
-      let memberStatus: "active" | "expired" | "inactive" = "active";
-      let inactiveLevel: "green" | "yellow" | "red" | undefined = undefined;
-
-      if (nextPayment > today) {
-        memberStatus = "active";
-      } else if (diffDays > 0) {
-        if (diffDays > 30) {
-          memberStatus = "inactive";
-          inactiveLevel = "yellow";
-        } else {
-          memberStatus = "expired";
-        }
-      } else {
-        memberStatus = "expired";
-      }
+      const memberStatus = getRealStatus({ next_payment: nextPaymentISO } as Member);
+      const inactiveLevel: "green" | "yellow" | "red" | undefined =
+        memberStatus === "inactive" ? "yellow" : undefined;
 
       const planName = selectedPlan?.name || newMember.plan || "";
       const paymentDescription =
@@ -512,21 +496,9 @@ export function MemberManagement({
       const resetExpiringSoonContacted =
         !!currentMember &&
         currentMember.next_payment !== editingMember.next_payment;
-      const nextPaymentDate = new Date(editingMember.next_payment);
-      const today = new Date();
-      const diffDays = Math.ceil(
-        (today.getTime() - nextPaymentDate.getTime()) / 86400000
-      );
-      let newStatus: "active" | "expired" | "inactive" = "active";
-      let newInactive: "green" | "yellow" | "red" | undefined;
-      if (diffDays > 0) {
-        if (diffDays <= 30) {
-          newStatus = "expired";
-        } else {
-          newStatus = "inactive";
-          newInactive = "yellow";
-        }
-      }
+      const newStatus = getRealStatus(editingMember);
+      const newInactive: "green" | "yellow" | "red" | undefined =
+        newStatus === "inactive" ? "yellow" : undefined;
       await updateMemberAndRelatedNames(editingMember.id, editingMember.name, {
         name: editingMember.name,
         email: editingMember.email,

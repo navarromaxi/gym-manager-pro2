@@ -3,7 +3,7 @@
 "use client";
 //import { LoginSystem } from "@/components/login-system";
 import { useState, useEffect, useMemo } from "react";
-import { getMembersToFollowUp } from "@/features/members/member-utils";
+import { getMembersToFollowUp, getRealMemberStatus } from "@/features/members/member-utils";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -282,15 +282,6 @@ const normalizePlan = (plan: any): Plan => ({
   description: plan?.description ?? "",
   is_active: plan?.is_active ?? true,
 });
-
-const getRealStatus = (m: Member): "active" | "expired" | "inactive" => {
-  const today = new Date();
-  const next = toLocalDate(m.next_payment);
-  const diffDays = Math.ceil((today.getTime() - next.getTime()) / 86400000);
-  if (diffDays <= 0) return "active";
-  if (diffDays <= 30) return "expired";
-  return "inactive";
-};
 
 const DEFAULT_GYM_NAME = "Sistema de Gestión Multi-Gimnasio";
 const BRAND_LOGO_URL =
@@ -729,29 +720,14 @@ export default function GymManagementSystem() {
 
   // Función para actualizar estados de miembros
   const updateMemberStatuses = (members: Member[]) => {
-    const today = new Date();
     let hasChanges = false;
 
     const updatedMembers = members.map((member) => {
-      const nextPayment = toLocalDate(member.next_payment);
-      const diffTime = today.getTime() - nextPayment.getTime();
-      const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-
-      let status: "active" | "expired" | "inactive" = member.status;
-      let inactiveLevel = member.inactive_level;
-
-      if (nextPayment > today) {
-        status = "active";
-      } else if (diffDays > 0) {
-        if (diffDays > 30) {
-          status = "inactive";
-          inactiveLevel = member.inactive_level || "yellow";
-        } else {
-          status = "expired";
-        }
-      } else {
-        status = "expired";
-      }
+      const status = getRealMemberStatus(member);
+      const inactiveLevel =
+        status === "inactive"
+          ? member.inactive_level || "yellow"
+          : member.inactive_level;
 
       if (status !== member.status || inactiveLevel !== member.inactive_level) {
         hasChanges = true;
@@ -794,7 +770,7 @@ export default function GymManagementSystem() {
     let upcoming = 0;
 
     members.forEach((member) => {
-      const status = getRealStatus(member);
+      const status = getRealMemberStatus(member);
       if (status === "active") active += 1;
       else if (status === "expired") expired += 1;
       else inactive += 1;
