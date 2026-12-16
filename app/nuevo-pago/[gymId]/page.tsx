@@ -68,6 +68,7 @@ export default function NewPaymentQRPage() {
     if (busy || !member || member.pending || !validAmount) return;
     const fields = new FormData(event.currentTarget);
     const file = fields.get("receipt");
+    if (method === "Transferencia" && (!(file instanceof File) || file.size === 0)) { setError("Adjuntá el comprobante de transferencia para enviar el pago."); return; }
     if (file instanceof File && file.size > MAX_RECEIPT_BYTES) { setError("El comprobante debe pesar como máximo 4 MB."); return; }
     setBusy(true); setError("");
     try {
@@ -129,8 +130,8 @@ export default function NewPaymentQRPage() {
                   {method === "Tarjeta de Crédito" && <label className="block text-sm">Cuotas solicitadas<input name="card_installments" type="number" min={1} max={24} defaultValue={1} required className={input} /><span className="text-xs">Se confirman en el POS. Indicá arriba el importe total del cobro, no el valor de una cuota.</span></label>}
                 </div>}
                 {method === "Transferencia" && <div className="space-y-3 rounded-xl bg-teal-50 p-4"><h3 className="font-semibold">Datos para transferir</h3><p className="whitespace-pre-wrap text-sm">{config.transfer_instructions}</p>
-                  <label className="block text-sm">Comprobante (opcional)<input type="file" name="receipt" accept="image/jpeg,image/png,image/webp,application/pdf" className="mt-2 block w-full text-sm" /></label>
-                  <p className="text-xs">JPG, PNG, WebP o PDF de hasta 4 MB. Si no lo adjuntás, mostralo en recepción.</p></div>}
+                  <label className="block text-sm">Comprobante (obligatorio)<input type="file" name="receipt" required accept="image/jpeg,image/png,image/webp,application/pdf" className="mt-2 block w-full text-sm" /></label>
+                  <p className="text-xs">Adjuntá un JPG, PNG, WebP o PDF de hasta 4 MB para enviar tu pago.</p></div>}
                 <div className="hidden" aria-hidden="true"><input name="website" tabIndex={-1} autoComplete="off" aria-label="Website" /></div>
                 <button disabled={busy || !validAmount || (kind === "new_plan" && !plan)} className="w-full rounded-lg bg-teal-700 px-4 py-3 font-semibold text-white disabled:opacity-50">{busy ? "Enviando…" : "Enviar pago para revisión"}</button>
               </fieldset></form>}

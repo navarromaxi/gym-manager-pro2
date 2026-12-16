@@ -35,6 +35,9 @@ export async function POST(request: Request, context: Context) {
     if (data.kind === "new_plan" && !config.plans.some((p) => p.id === data.plan_id)) return json({ error: "El plan no está disponible." }, 400);
     if (data.method === "Transferencia" && !config.transfer_instructions.trim()) return json({ error: "Las transferencias no están habilitadas." }, 400);
     const file = form.get("receipt");
+    if (data.method === "Transferencia" && (!(file instanceof File) || file.size === 0)) {
+      return json({ error: "Adjuntá el comprobante de transferencia para enviar el pago." }, 400);
+    }
     if (file instanceof File && file.size) {
       if (data.method !== "Transferencia") return json({ error: "Solo se adjuntan comprobantes para transferencias." }, 400);
       if (file.size > MAX_RECEIPT_BYTES) return json({ error: "El comprobante supera los 4 MB." }, 413);

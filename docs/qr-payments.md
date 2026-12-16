@@ -14,7 +14,7 @@ La URL es `/nuevo-pago/[gymId]`. Al ingresar su cédula, el socio ve su nombre c
 
 Puede elegir renovar/cambiar de plan o pagar solamente su saldo. Se muestran saldo anterior, precio del nuevo plan, total, importe a pagar y saldo que quedaría después de la aprobación. No se aceptan importes mayores al total, negativos o con más de dos decimales.
 
-Se aceptan efectivo, débito, crédito y transferencia. La tarjeta se cobra en el POS; el socio indica marca y cuotas del cobro completo. Los comprobantes de transferencia son opcionales y admiten JPG, PNG, WebP o PDF de hasta 4 MB. El envío siempre queda pendiente: no modifica la cuenta ni acredita el pago automáticamente.
+Se aceptan efectivo, débito, crédito y transferencia. La tarjeta se cobra en el POS; el socio indica marca y cuotas del cobro completo. El comprobante es obligatorio para transferencias y admite JPG, PNG, WebP o PDF de hasta 4 MB. Tanto el formulario como el servidor rechazan transferencias sin archivo o con un archivo vacío. El envío siempre queda pendiente: no modifica la cuenta ni acredita el pago automáticamente.
 
 ## Aprobación y saldos
 
