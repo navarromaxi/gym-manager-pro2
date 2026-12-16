@@ -69,6 +69,7 @@ import {
   type MemberSortOption,
   toLocalDate,
 } from "@/features/members/member-utils";
+import { markMemberAlert } from "@/features/members/alert-actions";
 import {
   CARD_BRANDS,
   createInitialNewMember,
@@ -640,10 +641,14 @@ export function MemberManagement({
 
   const handleMarkLongPlanFollowedUp = async (memberId: string) => {
     try {
+      const startDate = latestPlanStartDateByMember.get(memberId);
+      if (!startDate) throw new Error("El socio no tiene inicio de plan.");
+      const changes = await markMemberAlert(gymId, memberId, {
+        long_plan_followed_up_for: startDate.slice(0, 10),
+      });
+
       setMembers(
-        members.map((m) =>
-          m.id === memberId ? { ...m, long_plan_followed_up: true } : m
-        )
+        members.map((m) => (m.id === memberId ? { ...m, ...changes } : m))
       );
       setRefreshKey((prev) => prev + 1);
     } catch (error) {

@@ -36,6 +36,20 @@ test("complements match current Socios alert and exclude foreign plans", () => {
   assert.equal(complementByMember.get("one").id, "new");
 });
 
+test("contacted complements and long plans leave the alert until the period changes", () => {
+  const plan = { id: "p", gym_id: "club", member_id: "one", name: "Pilates", is_active: true, end_date: "2026-12-20" };
+  const complements = (contacted_end_date) => helpers.alertRecipients("club", [member("one")], [], [], [{ ...plan, contacted_end_date }]).groups.complement.length;
+  assert.equal(complements(null), 1);
+  assert.equal(complements("2026-12-20"), 0);
+  assert.equal(complements("2026-11-20"), 1);
+  const plans = [{ id: "six", gym_id: "club", name: "Semestral", duration: 6, duration_type: "months" }];
+  const payments = [{ id: "pay", gym_id: "club", member_id: "one", type: "plan", plan_id: "six", start_date: "2026-08-01" }];
+  const long = (long_plan_followed_up_for) => helpers.alertRecipients("club", [member("one", { long_plan_followed_up_for })], payments, plans, []).groups.long_plan.length;
+  assert.equal(long(null), 1);
+  assert.equal(long("2026-08-01"), 0);
+  assert.equal(long("2025-08-01"), 1);
+});
+
 test("phone handling preserves international numbers and rejects ambiguous or invalid values", () => {
   for (const phone of ["099 123 456", "99123456", "+598 99 123 456", "00598 99123456", "59899123456"]) assert.equal(helpers.whatsappPhone(phone), "59899123456");
   assert.equal(helpers.whatsappPhone("+54 9 11 1234 5678"), "5491112345678");

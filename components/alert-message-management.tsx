@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type Dispatch, type SetStateAction } from "react";
+import { markComplementContacted, markMemberAlert } from "@/features/members/alert-actions";
+import { getLatestPlanStartDateByMember } from "@/features/members/member-utils";
 import type { CustomPlan, Member, Payment, Plan } from "@/lib/supabase";
 import { authenticatedFetch } from "@/lib/authenticated-fetch";
 import { ALERTS, TOKENS, alertRecipients, renderAlertMessage, templateError, whatsappPhone, type AlertId } from "@/lib/alert-messages";
@@ -10,8 +12,9 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 const defaults = () => Object.fromEntries(ALERTS.map((a) => [a.id, a.template])) as Record<AlertId, string>;
 const input = "w-full rounded-md border border-slate-300 bg-white p-3 text-slate-950";
 
-export function AlertMessageManagement({ gymId, gymName, members, payments, plans, customPlans }: {
+export function AlertMessageManagement({ gymId, gymName, members, payments, plans, customPlans, setMembers, setCustomPlans }: {
   gymId: string; gymName: string; members: Member[]; payments: Payment[]; plans: Plan[]; customPlans: CustomPlan[];
+  setMembers: Dispatch<SetStateAction<Member[]>>; setCustomPlans: Dispatch<SetStateAction<CustomPlan[]>>;
 }) {
   const [alertId, setAlertId] = useState<AlertId>("expiring");
   const [drafts, setDrafts] = useState(defaults);
@@ -50,6 +53,32 @@ export function AlertMessageManagement({ gymId, gymName, members, payments, plan
   const validation = templateError(draft);
   const dirty = draft !== saved[alertId];
   const messageFor = (member: Member) => renderAlertMessage(draft, member, gymName, alertId === "complement" ? complementByMember.get(member.id) : undefined);
+  async function markContacted(member: Member) {
+    setError(""); setNotice("");
+    try {
+      if (alertId === "complement") {
+        const plan = complementByMember.get(member.id);
+        if (!plan) return;
+        const changes = await markComplementContacted(gymId, plan);
+        setCustomPlans((current) => current.map((p) => p.id === plan.id ? { ...p, ...changes } : p));
+      } else {
+        let update: Partial<Member>;
+        if (alertId === "expiring") update = { expiring_soon_contacted: true };
+        else if (alertId === "follow_up") update = { followed_up: true };
+        else if (alertId === "long_plan") {
+          const start = getLatestPlanStartDateByMember(payments.filter((p) => p.gym_id === gymId)).get(member.id);
+          if (!start) throw new Error("El socio no tiene inicio de plan.");
+          update = { long_plan_followed_up_for: start.slice(0, 10) };
+        } else return;
+        const changes = await markMemberAlert(gymId, member.id, update);
+        setMembers((current) => current.map((m) => m.id === member.id ? { ...m, ...changes } : m));
+      }
+      setNotice(alertId === "expiring" ? `${member.name} pasó a ya contactados.` : `${member.name} salió de esta alerta.`);
+    } catch (err) {
+      console.error("Error marcando socio como contactado:", err);
+      setError(`Se abrió WhatsApp, pero no se pudo marcar a ${member.name} como contactado. Sigue en esta lista.`);
+    }
+  }
   async function save() {
     if (!loaded || validation || busy) return;
     setBusy(true); setError(""); setNotice("");
@@ -83,7 +112,7 @@ export function AlertMessageManagement({ gymId, gymName, members, payments, plan
       </CardContent></Card>
       <Card><CardHeader><CardTitle>Vista previa</CardTitle></CardHeader><CardContent className="space-y-4">
         {preview ? <><label className="block space-y-2"><span>Socio de ejemplo</span><select className={input} value={preview.id} onChange={(e) => setPreviewId(e.target.value)}>{recipients.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select></label><p className="whitespace-pre-wrap break-words rounded-lg bg-emerald-50 p-4 text-emerald-950">{messageFor(preview)}</p></> : <p className="text-muted-foreground">No hay socios para esta alerta y búsqueda. Podés dejar la plantilla preparada.</p>}
-        <p className="text-sm text-muted-foreground">Abrir WhatsApp no marca al socio como contactado ni confirma que se envió el mensaje. Los teléfonos uruguayos se completan con +598; para otros países, guardalos con + y código de país.</p>
+        <p className="text-sm text-muted-foreground">Al abrir WhatsApp, el socio se marca como contactado en plan por vencer, seguimiento inicial, planes largos y complementos. En las demás alertas no cambia nada. Los teléfonos uruguayos se completan con +598; para otros países, guardalos con + y código de país.</p>
       </CardContent></Card>
     </div>
     <Card><CardHeader><CardTitle>Socios con esta alerta ({recipients.length})</CardTitle></CardHeader><CardContent className="space-y-4">
@@ -95,7 +124,7 @@ export function AlertMessageManagement({ gymId, gymName, members, payments, plan
         const canOpen = loaded && !busy && !dirty && !validation && phone;
         return <div key={member.id} className="space-y-3 rounded-lg border p-4">
           <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="font-semibold">{member.name}</p><p className="text-sm text-muted-foreground">{member.phone || "Sin teléfono"} · {member.plan || "Sin plan"}</p></div>
-            {canOpen ? <Button asChild variant="outline"><a href={`https://wa.me/${phone}?text=${encodeURIComponent(text)}`} target="_blank" rel="noopener noreferrer" aria-label={`Abrir WhatsApp de ${member.name}`}>Abrir WhatsApp</a></Button> : <Button variant="outline" disabled>{!phone ? "Sin teléfono válido" : "Abrir WhatsApp"}</Button>}
+            {canOpen ? <Button asChild variant="outline"><a href={`https://wa.me/${phone}?text=${encodeURIComponent(text)}`} target="_blank" rel="noopener noreferrer" onClick={() => void markContacted(member)} aria-label={`Abrir WhatsApp de ${member.name}`}>Abrir WhatsApp</a></Button> : <Button variant="outline" disabled>{!phone ? "Sin teléfono válido" : "Abrir WhatsApp"}</Button>}
           </div><details><summary className="cursor-pointer text-sm">Ver mensaje para {member.name}</summary><p className="mt-2 whitespace-pre-wrap break-words text-sm">{text}</p></details>
         </div>;
       })}

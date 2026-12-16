@@ -474,12 +474,18 @@ export default function GymManagementSystem() {
             "id, gym_id, name, description, instructor, capacity, duration, schedule, is_active, created_at"
           )
           .eq("gym_id", gymId),
-        supabase
-          .from("custom_plans")
-          .select(
-            "id, gym_id, member_id, member_name, name, description, price, start_date, end_date, is_active"
-          )
-          .eq("gym_id", gymId),
+        (async () => {
+          const columns =
+            "id, gym_id, member_id, member_name, name, description, price, start_date, end_date, is_active";
+          const result = await supabase
+            .from("custom_plans")
+            .select(`${columns}, contacted_end_date`)
+            .eq("gym_id", gymId);
+          // Permite seguir cargando complementos si la migración aún no se aplicó.
+          return result.error?.message?.includes("contacted_end_date")
+            ? supabase.from("custom_plans").select(columns).eq("gym_id", gymId)
+            : result;
+        })(),
         supabase
           .from("one_time_payments")
           .select(
@@ -1335,7 +1341,7 @@ export default function GymManagementSystem() {
       <main className="max-w-7xl mx-auto py-6 px-4 sm:px-6 lg:px-8">
         {activeTab === "dashboard" && renderDashboard()}
         {activeTab === "administration" && gymData?.id && (
-          <AdministrationManagement key={gymData.id} gymId={gymData.id} gymName={gymData.name} plans={plans} members={members} payments={payments} customPlans={customPlans} onApproved={() => loadData(gymData.id)} />
+          <AdministrationManagement key={gymData.id} gymId={gymData.id} gymName={gymData.name} plans={plans} members={members} payments={payments} customPlans={customPlans} setMembers={setMembers} setCustomPlans={setCustomPlans} onApproved={() => loadData(gymData.id)} />
         )}
         {activeTab === "members" && (
           <MemberManagement

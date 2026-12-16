@@ -261,6 +261,8 @@ export const getExpiringCustomPlans = (customPlans: CustomPlan[], latestByMember
   const today = new Date();
   return customPlans.filter((plan) => {
     if (latestByMember.get(plan.member_id)?.id !== plan.id || !plan.is_active || !plan.end_date) return false;
+    if (plan.contacted_end_date?.slice(0, 10) === plan.end_date.slice(0, 10)) return false;
+    if (plan.contacted_end_date?.slice(0, 10) === plan.end_date.slice(0, 10)) return false;
     const endDate = toLocalDate(plan.end_date);
     if (Number.isNaN(endDate.getTime())) return false;
     const diffDays = Math.ceil((endDate.getTime() - today.getTime()) / 86400000);
@@ -299,7 +301,8 @@ export const getLongTermPlanFollowUps = (
   const alerts: LongTermPlanFollowUp[] = [];
   for (const [memberId, { payment, startDate }] of latestPaymentByMember) {
     const member = membersById.get(memberId);
-    if (!member || member.long_plan_followed_up || !payment.start_date) continue;
+    if (!member || !payment.start_date) continue;
+    if (member.long_plan_followed_up_for?.slice(0, 10) === payment.start_date.slice(0, 10)) continue;
 
     const paymentPlanName = payment.plan?.trim().toLowerCase();
     const memberPlanName = member.plan?.trim().toLowerCase();

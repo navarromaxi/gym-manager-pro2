@@ -129,7 +129,8 @@ export interface Member {
   //balance_due: number
   followed_up?: boolean;
   expiring_soon_contacted?: boolean;
-  long_plan_followed_up?: boolean;
+  /** Inicio del plan largo por el que ya se hizo el seguimiento. */
+  long_plan_followed_up_for?: string | null;
 }
 
 const MEMBER_BASE_SELECT_COLUMNS = [
@@ -154,6 +155,7 @@ const MEMBER_OPTIONAL_SELECT_COLUMNS = [
   "inactive_comment",
   "followed_up",
   "expiring_soon_contacted",
+  "long_plan_followed_up_for",
   "balance_due",
 ] as const
 
@@ -394,6 +396,8 @@ export interface CustomPlan {
   start_date?: string | null
   end_date: string
   is_active: boolean
+  /** Vencimiento por el que ya se contactó al socio. */
+  contacted_end_date?: string | null
 }
 
 export interface Activity {

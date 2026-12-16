@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type Dispatch, type SetStateAction } from "react";
 import QRCode from "qrcode";
 import dynamic from "next/dynamic";
 import type { CustomPlan, Member, Payment, Plan } from "@/lib/supabase";
@@ -23,8 +23,8 @@ async function api(url: string, init?: RequestInit) {
   return data;
 }
 
-export function AdministrationManagement({ gymId, gymName, plans, members, payments, customPlans, onApproved }: {
-  gymId: string; gymName: string; plans: Plan[]; members: Member[]; payments: Payment[]; customPlans: CustomPlan[]; onApproved: () => Promise<void>;
+export function AdministrationManagement({ gymId, gymName, plans, members, payments, customPlans, setMembers, setCustomPlans, onApproved }: {
+  gymId: string; gymName: string; plans: Plan[]; members: Member[]; payments: Payment[]; customPlans: CustomPlan[]; setMembers: Dispatch<SetStateAction<Member[]>>; setCustomPlans: Dispatch<SetStateAction<CustomPlan[]>>; onApproved: () => Promise<void>;
 }) {
   const [tab, setTab] = useState("enrollment");
   const [settings, setSettings] = useState<Settings | null>(null);
@@ -143,7 +143,7 @@ export function AdministrationManagement({ gymId, gymName, plans, members, payme
         {item.label}
       </button>)}
     </div>
-    {tab === "messages" ? <AlertMessageManagement gymId={gymId} gymName={gymName} members={members} payments={payments} plans={plans} customPlans={customPlans} /> : tab === "payment" ? <QRPaymentManagement gymId={gymId} gymName={gymName} plans={plans} onApproved={onApproved} /> : <>
+    {tab === "messages" ? <AlertMessageManagement gymId={gymId} gymName={gymName} members={members} payments={payments} plans={plans} customPlans={customPlans} setMembers={setMembers} setCustomPlans={setCustomPlans} /> : tab === "payment" ? <QRPaymentManagement gymId={gymId} gymName={gymName} plans={plans} onApproved={onApproved} /> : <>
       {error && <p role="alert" className="rounded-lg bg-red-50 p-4 text-red-800">{error}</p>}
       {message && <p role="status" className="rounded-lg bg-emerald-50 p-4 text-emerald-900">{message}</p>}
       <div className="grid gap-6 lg:grid-cols-[1fr_1.5fr]">
