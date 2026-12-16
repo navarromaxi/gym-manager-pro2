@@ -33,18 +33,22 @@ async function getPublicConfig(gymId: string) {
     db.from("gyms").select("name, logo_url, subscription").eq("id", gymId).maybeSingle(),
   ]);
   if (settings.error || gym.error) throw new Error("No se pudo consultar la inscripción.");
-  if (!settings.data?.enabled || !gym.data || !["active", "trial"].includes(gym.data.subscription)) return null;
+  if (!gym.data) return null;
+  const publicGym = { name: gym.data.name, logo_url: gym.data.logo_url };
+  if (!settings.data?.enabled || !["active", "trial"].includes(gym.data.subscription)) {
+    return { gym: publicGym, enabled: false, plans: [], transfer_instructions: "" };
+  }
   const plans = await db.from("plans").select("id, name, price, duration, duration_type")
     .eq("gym_id", gymId).eq("is_active", true).in("id", settings.data.plan_ids).order("name");
   if (plans.error) throw new Error("No se pudieron cargar los planes.");
-  return { gym: { name: gym.data.name, logo_url: gym.data.logo_url }, plans: plans.data,
+  return { gym: publicGym, enabled: true, plans: plans.data,
     transfer_instructions: settings.data.transfer_instructions };
 }
 
 export async function GET(_request: Request, context: Context) {
   try {
     const config = await getPublicConfig((await context.params).gymId);
-    return config ? json(config) : json({ error: "La inscripción no está habilitada. Consultá en recepción." }, 404);
+    return config ? json(config) : json({ error: "No encontramos este gimnasio. Consultá en recepción." }, 404);
   } catch {
     return json({ error: "No se pudo cargar el formulario. Intentá nuevamente más tarde." }, 503);
   }
@@ -60,7 +64,7 @@ export async function POST(request: Request, context: Context) {
     }
     const gymId = (await context.params).gymId;
     const config = await getPublicConfig(gymId);
-    if (!config) return json({ error: "La inscripción no está habilitada." }, 404);
+    if (!config?.enabled) return json({ error: "La inscripción no está habilitada." }, 404);
     const form = await readForm(request);
     const parsed = enrollmentSchema.safeParse(JSON.parse(String(form.get("data") ?? "{}")));
     if (!parsed.success) return json({ error: "Revisá tus datos, el plan y la forma de pago." }, 400);

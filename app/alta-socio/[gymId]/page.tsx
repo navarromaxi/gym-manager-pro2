@@ -6,6 +6,7 @@ import { CARD_BRANDS, PAYMENT_METHODS } from "@/features/members/member-form";
 import { MAX_RECEIPT_BYTES } from "@/lib/qr-enrollment";
 
 type Config = {
+  enabled: boolean;
   gym: { name: string; logo_url: string | null };
   plans: { id: string; name: string; price: number; duration: number; duration_type: string }[];
   transfer_instructions: string;
@@ -26,6 +27,8 @@ export default function NewMemberQRPage() {
   useEffect(() => {
     const controller = new AbortController();
     setLoading(true);
+    setConfig(null);
+    setError("");
     fetch(`/api/qr-enrollment/${encodeURIComponent(gymId)}`, { signal: controller.signal, cache: "no-store" })
       .then(async (response) => {
         const data = await response.json();
@@ -69,17 +72,21 @@ export default function NewMemberQRPage() {
       <header className="bg-gradient-to-r from-teal-700 to-cyan-700 p-6 text-white">
         {config?.gym.logo_url && <img src={config.gym.logo_url} alt="Logo del gimnasio" className="mb-3 h-16 w-16 rounded-xl bg-white object-contain" />}
         <p className="text-sm text-teal-100">{config?.gym.name || "Inscripción al gimnasio"}</p>
-        <h1 className="mt-1 text-2xl font-bold">¡Sumate al gimnasio!</h1>
-        <p className="mt-2 text-sm">Completá tus datos. Recepción revisará tu inscripción y confirmará el pago para darte de alta.</p>
+        <h1 className="mt-1 text-2xl font-bold">{config?.gym.name ? `¡Sumate a ${config.gym.name}!` : "Inscripción de nuevo socio"}</h1>
+        {config?.enabled && <p className="mt-2 text-sm">Completá tus datos. Recepción revisará tu inscripción y confirmará el pago para darte de alta.</p>}
       </header>
       <div className="p-6">
         {loading && <p role="status">Cargando formulario…</p>}
         {error && <p role="alert" className="mb-4 rounded-lg bg-red-50 p-3 text-red-800">{error}</p>}
+        {config && !config.enabled && <div role="status" className="rounded-xl bg-amber-50 p-4 text-amber-950">
+          <h2 className="font-semibold">Inscripciones por QR no disponibles</h2>
+          <p className="mt-2 text-sm">Las inscripciones por QR de {config.gym.name} no están habilitadas en este momento. Consultá en recepción para realizar tu alta.</p>
+        </div>}
         {success ? <div role="status" className="space-y-3 rounded-xl bg-teal-50 p-5 text-teal-950">
           <h2 className="text-xl font-semibold">¡Recibimos tu inscripción!</h2>
           <p>Tu alta está pendiente de aprobación. Acercate a recepción para confirmar el pago y finalizar el registro.</p>
           <p className="text-sm">Si elegiste tarjeta o efectivo, el cobro se realiza en el mostrador. No necesitás volver a enviar el formulario.</p>
-        </div> : config && !loading && <form onSubmit={submit} className="space-y-5">
+        </div> : config?.enabled && !loading && <form onSubmit={submit} className="space-y-5">
           <fieldset disabled={busy} className="space-y-5">
             <legend className="mb-3 text-lg font-semibold">Tus datos</legend>
             <label className="block text-sm font-medium">Nombre y apellido<input name="name" autoComplete="name" required minLength={3} maxLength={150} className={field} /></label>

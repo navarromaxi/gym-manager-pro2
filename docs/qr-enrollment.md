@@ -22,7 +22,7 @@ Sin la migración, Administración muestra un mensaje de instalación pendiente 
 - El precio y la duración quedan fijados según el plan al enviar la solicitud. El plan debe seguir activo al aprobarla. Si los datos o la forma de pago son incorrectos, rechazar con un motivo y solicitar un nuevo envío.
 - La aprobación crea socio y pago en una transacción; si falla cualquiera de los dos, no se guarda ninguno. También registra quién revisó la solicitud y cuándo.
 - Las solicitudes aprobadas y rechazadas se consultan desde el selector de estado. Los comprobantes permanecen asociados a esas solicitudes.
-- **Nuevo pago QR** es únicamente una pantalla “Próximamente”.
+- **Nuevo pago QR** permite recibir pagos de socios existentes con aprobación. Su activación y funcionamiento se describen en `docs/qr-payments.md`.
 
 ## Validaciones
 

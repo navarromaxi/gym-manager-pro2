@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import QRCode from "qrcode";
+import dynamic from "next/dynamic";
 import type { Plan } from "@/lib/supabase";
 import { authenticatedFetch } from "@/lib/authenticated-fetch";
 import { localToday, type Enrollment } from "@/lib/qr-enrollment";
@@ -10,6 +11,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 
 type Settings = { enabled: boolean; transfer_instructions: string; plan_ids: string[] };
+const QRPaymentManagement = dynamic(() => import("@/components/qr-payment-management").then((m) => m.QRPaymentManagement), { ssr: false, loading: () => <p>Cargando pagos QR…</p> });
 const input = "w-full rounded-md border border-slate-300 bg-white p-2 text-slate-950";
 const money = (value: number) => new Intl.NumberFormat("es-UY", { style: "currency", currency: "UYU" }).format(value);
 
@@ -25,6 +27,7 @@ export function AdministrationManagement({ gymId, gymName, plans, onApproved }: 
 }) {
   const [tab, setTab] = useState("enrollment");
   const [settings, setSettings] = useState<Settings | null>(null);
+  const [savedSettings, setSavedSettings] = useState<Settings | null>(null);
   const [rows, setRows] = useState<Enrollment[]>([]);
   const [status, setStatus] = useState("pending");
   const [offset, setOffset] = useState(0);
@@ -51,6 +54,7 @@ export function AdministrationManagement({ gymId, gymName, plans, onApproved }: 
       const data = await api(`${endpoint}&status=${status}&offset=${offset}`, { signal, cache: "no-store" });
       if (signal?.aborted) return;
       setSettings((current) => current ?? data.settings);
+      setSavedSettings(data.settings);
       setRows(data.requests); setTotal(data.total);
     } catch (err) {
       if (!signal?.aborted) setError(err instanceof Error ? err.message : "No se pudieron cargar las solicitudes.");
@@ -79,6 +83,7 @@ export function AdministrationManagement({ gymId, gymName, plans, onApproved }: 
       const availableSettings = { ...settings, plan_ids: settings.plan_ids.filter((id) => plans.some((plan) => plan.id === id && plan.is_active)) };
       await api("/api/admin/qr-enrollments", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ gymId, ...availableSettings }) });
       setSettings(availableSettings);
+      setSavedSettings(availableSettings);
       setMessage("Configuración guardada.");
     } catch (err) { setError(err instanceof Error ? err.message : "No se pudo guardar."); }
     finally { setBusy(false); }
@@ -125,15 +130,28 @@ export function AdministrationManagement({ gymId, gymName, plans, onApproved }: 
   return <section className="space-y-6">
     <div><h1 className="text-2xl font-bold">Administración</h1><p className="text-sm text-muted-foreground">Gestioná las solicitudes que llegan desde los códigos QR de tu gimnasio.</p></div>
     <div className="flex flex-wrap gap-2" role="tablist" aria-label="Administración">
-      <Button role="tab" aria-selected={tab === "enrollment"} variant={tab === "enrollment" ? "default" : "outline"} onClick={() => setTab("enrollment")}>Alta nuevo socio QR</Button>
-      <Button role="tab" aria-selected={tab === "payment"} variant={tab === "payment" ? "default" : "outline"} onClick={() => setTab("payment")}>Nuevo pago QR · Próximamente</Button>
+      {[
+        { id: "enrollment", label: "Alta nuevo socio QR" },
+        { id: "payment", label: "Nuevo pago QR" },
+      ].map((item) => <button key={item.id} type="button" role="tab" aria-selected={tab === item.id}
+        onClick={() => setTab(item.id)}
+        className={`rounded-lg border px-4 py-3 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 ${tab === item.id
+          ? "border-blue-600 bg-blue-600 text-white shadow-sm hover:bg-blue-700"
+          : "border-slate-300 bg-white text-slate-600 hover:bg-slate-100"}`}>
+        {item.label}
+      </button>)}
     </div>
-    {tab === "payment" ? <Card><CardHeader><CardTitle>Nuevo pago QR</CardTitle></CardHeader><CardContent><p className="font-medium">Próximamente</p><p className="mt-2 text-sm text-muted-foreground">Los socios podrán identificarse con su cédula y enviar un nuevo pago con su comprobante para revisión.</p></CardContent></Card> : <>
+    {tab === "payment" ? <QRPaymentManagement gymId={gymId} gymName={gymName} plans={plans} onApproved={onApproved} /> : <>
       {error && <p role="alert" className="rounded-lg bg-red-50 p-4 text-red-800">{error}</p>}
       {message && <p role="status" className="rounded-lg bg-emerald-50 p-4 text-emerald-900">{message}</p>}
       <div className="grid gap-6 lg:grid-cols-[1fr_1.5fr]">
         <Card><CardHeader><CardTitle>QR de inscripción</CardTitle></CardHeader><CardContent className="space-y-4">
           <p className="text-sm text-muted-foreground">{gymName} · Colocalo en el mostrador. Todas las solicitudes necesitan aprobación.</p>
+          {savedSettings && <div role="status" className={`rounded-lg p-3 text-sm ${savedSettings.enabled ? "bg-emerald-50 text-emerald-900" : "bg-amber-50 text-amber-950"}`}>
+            <p className="font-semibold">{savedSettings.enabled ? "Inscripciones por QR habilitadas" : "Inscripciones por QR deshabilitadas"}</p>
+            {!savedSettings.enabled && <p className="mt-1">Para activar este QR, marcá “Habilitar inscripciones por QR”, seleccioná al menos un plan y pulsá “Guardar configuración”.</p>}
+          </div>}
+          {settings && savedSettings && JSON.stringify(settings) !== JSON.stringify(savedSettings) && <p role="status" className="text-sm text-amber-600">Tenés cambios sin guardar. El formulario seguirá usando la última configuración guardada.</p>}
           {qr && <img src={qr} width={240} height={240} alt={`QR de inscripción a ${gymName}`} className="mx-auto rounded-lg bg-white" />}
           <div className="flex flex-wrap gap-2">
             {qr && <Button asChild variant="outline"><a href={qr} download="alta-nuevo-socio-qr.png">Descargar QR</a></Button>}
