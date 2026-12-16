@@ -1335,7 +1335,7 @@ export default function GymManagementSystem() {
       <main className="max-w-7xl mx-auto py-6 px-4 sm:px-6 lg:px-8">
         {activeTab === "dashboard" && renderDashboard()}
         {activeTab === "administration" && gymData?.id && (
-          <AdministrationManagement key={gymData.id} gymId={gymData.id} gymName={gymData.name} plans={plans} onApproved={() => loadData(gymData.id)} />
+          <AdministrationManagement key={gymData.id} gymId={gymData.id} gymName={gymData.name} plans={plans} members={members} payments={payments} customPlans={customPlans} onApproved={() => loadData(gymData.id)} />
         )}
         {activeTab === "members" && (
           <MemberManagement

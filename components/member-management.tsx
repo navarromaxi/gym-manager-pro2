@@ -60,7 +60,7 @@ import {
   getExpiringCustomPlans,
   getExpiringMembers,
   getExpiredMembers,
-  getMembersWithBalanceDue,
+  getMembersWithPartialDueSoon,
   getDaysUntilExpiration,
   getLongTermPlanFollowUps,
   getPlanIndexes,
@@ -674,18 +674,7 @@ export function MemberManagement({
   const expiringMembers = getExpiringMembers(members, false);
   const expiringSoonContactedMembers = getExpiringMembers(members, true);
   const expiredMembers = getExpiredMembers(members);
-  const membersWithBalanceDue = getMembersWithBalanceDue(members);
-  const todayMidnight = new Date();
-  todayMidnight.setHours(0, 0, 0, 0);
-  const membersWithPartialDueSoon = membersWithBalanceDue.filter((member) => {
-    if (!member.next_installment_due) return false;
-    const dueDate = toLocalDate(member.next_installment_due);
-    if (Number.isNaN(dueDate.getTime())) return false;
-    const diffDays = Math.ceil(
-      (dueDate.getTime() - todayMidnight.getTime()) / 86400000
-    );
-    return diffDays <= 10 && diffDays >= 0;
-  });
+  const membersWithPartialDueSoon = getMembersWithPartialDueSoon(members);
   const membersWithPartialOverdue = members.filter(
     hasOverduePartialInstallment
   );

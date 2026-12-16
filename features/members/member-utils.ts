@@ -365,3 +365,13 @@ export const getExpiredMembers = (members: Member[]) =>
 
 export const getMembersWithBalanceDue = (members: Member[]) =>
   members.filter((member) => (member.balance_due || 0) > 0);
+
+export const getMembersWithPartialDueSoon = (members: Member[]) => {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  return getMembersWithBalanceDue(members).filter((member) => {
+    if (!member.next_installment_due) return false;
+    const days = Math.ceil((toLocalDate(member.next_installment_due).getTime() - today.getTime()) / 86400000);
+    return days >= 0 && days <= 10;
+  });
+};

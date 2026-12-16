@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import QRCode from "qrcode";
 import dynamic from "next/dynamic";
-import type { Plan } from "@/lib/supabase";
+import type { CustomPlan, Member, Payment, Plan } from "@/lib/supabase";
 import { authenticatedFetch } from "@/lib/authenticated-fetch";
 import { localToday, type Enrollment } from "@/lib/qr-enrollment";
 import { Button } from "@/components/ui/button";
@@ -11,6 +11,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 
 type Settings = { enabled: boolean; transfer_instructions: string; plan_ids: string[] };
+const AlertMessageManagement = dynamic(() => import("@/components/alert-message-management").then((m) => m.AlertMessageManagement), { ssr: false });
 const QRPaymentManagement = dynamic(() => import("@/components/qr-payment-management").then((m) => m.QRPaymentManagement), { ssr: false, loading: () => <p>Cargando pagos QR…</p> });
 const input = "w-full rounded-md border border-slate-300 bg-white p-2 text-slate-950";
 const money = (value: number) => new Intl.NumberFormat("es-UY", { style: "currency", currency: "UYU" }).format(value);
@@ -22,8 +23,8 @@ async function api(url: string, init?: RequestInit) {
   return data;
 }
 
-export function AdministrationManagement({ gymId, gymName, plans, onApproved }: {
-  gymId: string; gymName: string; plans: Plan[]; onApproved: () => Promise<void>;
+export function AdministrationManagement({ gymId, gymName, plans, members, payments, customPlans, onApproved }: {
+  gymId: string; gymName: string; plans: Plan[]; members: Member[]; payments: Payment[]; customPlans: CustomPlan[]; onApproved: () => Promise<void>;
 }) {
   const [tab, setTab] = useState("enrollment");
   const [settings, setSettings] = useState<Settings | null>(null);
@@ -128,11 +129,12 @@ export function AdministrationManagement({ gymId, gymName, plans, onApproved }: 
   }
 
   return <section className="space-y-6">
-    <div><h1 className="text-2xl font-bold">Administración</h1><p className="text-sm text-muted-foreground">Gestioná las solicitudes que llegan desde los códigos QR de tu gimnasio.</p></div>
+    <div><h1 className="text-2xl font-bold">Administración</h1><p className="text-sm text-muted-foreground">Gestioná las solicitudes QR y los mensajes por alertas de tu gimnasio.</p></div>
     <div className="flex flex-wrap gap-2" role="tablist" aria-label="Administración">
       {[
         { id: "enrollment", label: "Alta nuevo socio QR" },
         { id: "payment", label: "Nuevo pago QR" },
+        { id: "messages", label: "Mensajes por alertas" },
       ].map((item) => <button key={item.id} type="button" role="tab" aria-selected={tab === item.id}
         onClick={() => setTab(item.id)}
         className={`rounded-lg border px-4 py-3 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 ${tab === item.id
@@ -141,7 +143,7 @@ export function AdministrationManagement({ gymId, gymName, plans, onApproved }: 
         {item.label}
       </button>)}
     </div>
-    {tab === "payment" ? <QRPaymentManagement gymId={gymId} gymName={gymName} plans={plans} onApproved={onApproved} /> : <>
+    {tab === "messages" ? <AlertMessageManagement gymId={gymId} gymName={gymName} members={members} payments={payments} plans={plans} customPlans={customPlans} /> : tab === "payment" ? <QRPaymentManagement gymId={gymId} gymName={gymName} plans={plans} onApproved={onApproved} /> : <>
       {error && <p role="alert" className="rounded-lg bg-red-50 p-4 text-red-800">{error}</p>}
       {message && <p role="status" className="rounded-lg bg-emerald-50 p-4 text-emerald-900">{message}</p>}
       <div className="grid gap-6 lg:grid-cols-[1fr_1.5fr]">
