@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState, type Dispatch, type SetStateAction } from "react";
-import { markComplementContacted, markMemberAlert } from "@/features/members/alert-actions";
+import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
+import { expiringContactedChanges, markMemberAlert, setComplementContacted } from "@/features/members/alert-actions";
 import { getLatestPlanStartDateByMember } from "@/features/members/member-utils";
 import type { CustomPlan, Member, Payment, Plan } from "@/lib/supabase";
 import { authenticatedFetch } from "@/lib/authenticated-fetch";
@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 const defaults = () => Object.fromEntries(ALERTS.map((a) => [a.id, a.template])) as Record<AlertId, string>;
+type Toast = { id: number; memberId: string; text: string; failed?: boolean; undo?: () => Promise<void> };
 const input = "w-full rounded-md border border-slate-300 bg-white p-3 text-slate-950";
 
 export function AlertMessageManagement({ gymId, gymName, members, payments, plans, customPlans, setMembers, setCustomPlans }: {
@@ -27,6 +28,34 @@ export function AlertMessageManagement({ gymId, gymName, members, payments, plan
   const [query, setQuery] = useState("");
   const [limit, setLimit] = useState(25);
   const [previewId, setPreviewId] = useState("");
+  const [toasts, setToasts] = useState<Toast[]>([]);
+  const nextToastId = useRef(0);
+  const marking = useRef(new Set<string>());
+  const timers = useRef(new Set<ReturnType<typeof setTimeout>>());
+  useEffect(() => {
+    const pending = timers.current;
+    return () => { pending.forEach(clearTimeout); };
+  }, []);
+  const dismiss = (id: number) => setToasts((current) => current.filter((t) => t.id !== id));
+  function showToast(toast: Omit<Toast, "id">) {
+    const id = ++nextToastId.current;
+    setToasts((current) => [...current, { ...toast, id }]);
+    // Los errores quedan hasta que se cierran a mano.
+    if (!toast.failed) {
+      const timer = setTimeout(() => { timers.current.delete(timer); dismiss(id); }, 10000);
+      timers.current.add(timer);
+    }
+  }
+  async function runUndo(toast: Toast, member: string) {
+    dismiss(toast.id);
+    try {
+      await toast.undo!();
+      showToast({ memberId: toast.memberId, text: `Listo, ${member} volvió a la lista.` });
+    } catch (err) {
+      console.error("Error deshaciendo contacto:", err);
+      showToast({ memberId: toast.memberId, text: `No se pudo deshacer el cambio de ${member}.`, failed: true, undo: toast.undo });
+    }
+  }
   useEffect(() => {
     const controller = new AbortController();
     setLoaded(false); setError("");
@@ -54,30 +83,47 @@ export function AlertMessageManagement({ gymId, gymName, members, payments, plan
   const dirty = draft !== saved[alertId];
   const messageFor = (member: Member) => renderAlertMessage(draft, member, gymName, alertId === "complement" ? complementByMember.get(member.id) : undefined);
   async function markContacted(member: Member) {
-    setError(""); setNotice("");
+    const key = `${alertId}:${member.id}`;
+    if (marking.current.has(key)) return;
+    marking.current.add(key);
     try {
+      let undo: () => Promise<void>;
       if (alertId === "complement") {
         const plan = complementByMember.get(member.id);
         if (!plan) return;
-        const changes = await markComplementContacted(gymId, plan);
-        setCustomPlans((current) => current.map((p) => p.id === plan.id ? { ...p, ...changes } : p));
+        const apply = async (value: string | null) => {
+          const changes = await setComplementContacted(gymId, plan.id, value);
+          setCustomPlans((current) => current.map((p) => p.id === plan.id ? { ...p, ...changes } : p));
+        };
+        await apply(plan.end_date.slice(0, 10));
+        undo = () => apply(plan.contacted_end_date ?? null);
       } else {
         let update: Partial<Member>;
-        if (alertId === "expiring") update = { expiring_soon_contacted: true };
-        else if (alertId === "follow_up") update = { followed_up: true };
-        else if (alertId === "long_plan") {
+        let previous: Partial<Member>;
+        if (alertId === "expiring") {
+          update = expiringContactedChanges(member);
+          previous = { expiring_soon_contacted: false, expiring_contacted_for: null };
+        } else if (alertId === "follow_up") {
+          update = { followed_up: true };
+          previous = { followed_up: false };
+        } else if (alertId === "long_plan") {
           const start = getLatestPlanStartDateByMember(payments.filter((p) => p.gym_id === gymId)).get(member.id);
           if (!start) throw new Error("El socio no tiene inicio de plan.");
           update = { long_plan_followed_up_for: start.slice(0, 10) };
+          previous = { long_plan_followed_up_for: member.long_plan_followed_up_for ?? null };
         } else return;
-        const changes = await markMemberAlert(gymId, member.id, update);
-        setMembers((current) => current.map((m) => m.id === member.id ? { ...m, ...changes } : m));
+        const apply = async (values: Partial<Member>) => {
+          const changes = await markMemberAlert(gymId, member.id, values);
+          setMembers((current) => current.map((m) => m.id === member.id ? { ...m, ...changes } : m));
+        };
+        await apply(update);
+        undo = () => apply(previous);
       }
-      setNotice(alertId === "expiring" ? `${member.name} pasó a ya contactados.` : `${member.name} salió de esta alerta.`);
+      showToast({ memberId: member.id, text: alertId === "expiring" ? `${member.name} pasó a ya contactados.` : `${member.name} salió de esta alerta.`, undo: () => undo() });
     } catch (err) {
       console.error("Error marcando socio como contactado:", err);
-      setError(`Se abrió WhatsApp, pero no se pudo marcar a ${member.name} como contactado. Sigue en esta lista.`);
-    }
+      showToast({ memberId: member.id, text: `Se abrió WhatsApp, pero no se pudo marcar a ${member.name} como contactado. Sigue en esta lista.`, failed: true });
+    } finally { marking.current.delete(key); }
   }
   async function save() {
     if (!loaded || validation || busy) return;
@@ -131,5 +177,12 @@ export function AlertMessageManagement({ gymId, gymName, members, payments, plan
       {!recipients.length && <p>No hay socios que coincidan con esta selección.</p>}
       {limit < recipients.length && <Button variant="outline" onClick={() => setLimit((value) => value + 25)}>Mostrar más ({recipients.length - limit} restantes)</Button>}
     </CardContent></Card>
+    <div aria-live="polite" className="pointer-events-none fixed inset-x-4 bottom-4 z-50 flex flex-col items-center gap-2">
+      {toasts.slice(-4).map((toast) => <div key={toast.id} role={toast.failed ? "alert" : "status"} className={`pointer-events-auto flex w-full max-w-md items-center gap-3 rounded-lg px-4 py-3 text-sm text-white shadow-lg ${toast.failed ? "bg-red-700" : "bg-slate-900"}`}>
+        <span className="min-w-0 flex-1 break-words">{toast.text}</span>
+        {toast.undo && <button type="button" className="shrink-0 rounded px-2 py-1 font-semibold underline" onClick={() => void runUndo(toast, members.find((m) => m.id === toast.memberId)?.name ?? "el socio")}>Deshacer</button>}
+        <button type="button" className="shrink-0 rounded px-2 py-1" aria-label="Cerrar aviso" onClick={() => dismiss(toast.id)}>✕</button>
+      </div>)}
+    </div>
   </div>;
 }

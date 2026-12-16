@@ -128,7 +128,9 @@ export interface Member {
   inactive_comment?: string
   //balance_due: number
   followed_up?: boolean;
-  expiring_soon_contacted?: boolean;
+  expiring_soon_contacted?: boolean
+  /** Vencimiento por el que ya se contactó al socio. */
+  expiring_contacted_for?: string | null;
   /** Inicio del plan largo por el que ya se hizo el seguimiento. */
   long_plan_followed_up_for?: string | null;
 }
@@ -156,6 +158,7 @@ const MEMBER_OPTIONAL_SELECT_COLUMNS = [
   "followed_up",
   "expiring_soon_contacted",
   "long_plan_followed_up_for",
+  "expiring_contacted_for",
   "balance_due",
 ] as const
 

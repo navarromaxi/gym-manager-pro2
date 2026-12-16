@@ -10,12 +10,14 @@ La lista permite buscar por nombre, cédula o teléfono y mostrar más resultado
 
 WhatsApp se abre mediante un enlace con el destinatario y texto codificado. Recepción confirma el envío en WhatsApp. No hay envío automático ni historial de entrega. Al pulsar Abrir WhatsApp (sin pedir confirmación):
 
-- Plan por vencer sin contactar: pasa a ya contactados (`members.expiring_soon_contacted`).
+- Plan por vencer sin contactar: pasa a ya contactados para ese vencimiento (`members.expiring_contacted_for`). Si renueva por cualquier vía, vuelve a sin contactar.
 - Seguimiento inicial: sale de la alerta (`members.followed_up`).
 - Seguimiento de planes largos: sale hasta que haya un plan con otro inicio (`members.long_plan_followed_up_for`).
 - Complemento por vencer: sale hasta que cambie su vencimiento o haya otro complemento (`custom_plans.contacted_end_date`).
 - El resto de las alertas no cambia.
 
-Planes largos y complementos requieren aplicar `2026-12-16-alert-contacted.sql`. Los cambios sin guardar bloquean el enlace para evitar usar otra plantilla por accidente. Antes de reclamar un pago, revisar solicitudes pendientes en Nuevo pago QR; esta versión no las excluye automáticamente.
+Cada cambio muestra un aviso flotante con Deshacer durante 10 segundos; los errores quedan hasta cerrarlos.
+
+Requiere aplicar `2026-12-16-alert-contacted.sql` (planes largos y complementos) y `2026-12-16-expiring-contacted-for.sql` (plan por vencer). Los cambios sin guardar bloquean el enlace para evitar usar otra plantilla por accidente. Antes de reclamar un pago, revisar solicitudes pendientes en Nuevo pago QR; esta versión no las excluye automáticamente.
 
 Pruebas: `node --test tests/alert-messages.test.cjs`. Incluyen filtros, aislamiento de datos, teléfonos, variables, autorización de endpoints y permisos de la migración en PostgreSQL local (PGlite).

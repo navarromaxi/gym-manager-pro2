@@ -69,7 +69,7 @@ import {
   type MemberSortOption,
   toLocalDate,
 } from "@/features/members/member-utils";
-import { markMemberAlert } from "@/features/members/alert-actions";
+import { expiringContactedChanges, markMemberAlert } from "@/features/members/alert-actions";
 import {
   CARD_BRANDS,
   createInitialNewMember,
@@ -634,12 +634,12 @@ export function MemberManagement({
 
   const handleMarkExpiringSoonContacted = async (memberId: string) => {
     try {
-      await updateMemberFlag(memberId, "expiring_soon_contacted");
+      const member = members.find((m) => m.id === memberId);
+      if (!member) return;
+      const changes = await markMemberAlert(gymId, memberId, expiringContactedChanges(member));
 
       setMembers(
-        members.map((m) =>
-          m.id === memberId ? { ...m, expiring_soon_contacted: true } : m
-        )
+        members.map((m) => (m.id === memberId ? { ...m, ...changes } : m))
       );
       setRefreshKey((prev) => prev + 1);
     } catch (error) {

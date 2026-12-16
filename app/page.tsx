@@ -3,7 +3,7 @@
 "use client";
 //import { LoginSystem } from "@/components/login-system";
 import { useState, useEffect, useMemo } from "react";
-import { getMembersToFollowUp, getRealMemberStatus } from "@/features/members/member-utils";
+import { getMembersToFollowUp, getRealMemberStatus, isExpiringContacted } from "@/features/members/member-utils";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -781,7 +781,7 @@ export default function GymManagementSystem() {
         diffDaysToNext <= 10 &&
         diffDaysToNext >= 0 &&
         status === "active" &&
-        !member.expiring_soon_contacted
+        !isExpiringContacted(member)
       ) {
         upcoming += 1;
       }

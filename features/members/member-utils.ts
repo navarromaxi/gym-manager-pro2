@@ -81,6 +81,13 @@ export const formatDateForAlert = (isoDate: string) => {
   return Number.isNaN(date.getTime()) ? isoDate : date.toLocaleDateString();
 };
 
+/** Contactado por el vencimiento actual. Sin la columna (migración pendiente) usa el sí/no anterior. */
+export const isExpiringContacted = (member: Member) =>
+  member.expiring_contacted_for === undefined
+    ? Boolean(member.expiring_soon_contacted)
+    : member.expiring_contacted_for !== null &&
+      member.expiring_contacted_for.slice(0, 10) === member.next_payment?.slice(0, 10);
+
 export const getRealMemberStatus = (member: Member): "active" | "expired" | "inactive" => {
   // Se comparan días calendario: el plan sigue activo durante todo el día en que vence.
   const today = new Date();
@@ -190,7 +197,7 @@ export const filterMembers = ({
     const realStatus = getRealMemberStatus(member);
     if (statusFilter === "expiring_soon" || statusFilter === "expiring_soon_contacted") {
       const diffDays = Math.ceil((toLocalDate(member.next_payment).getTime() - today.getTime()) / 86400000);
-      const isContacted = Boolean(member.expiring_soon_contacted);
+      const isContacted = isExpiringContacted(member);
       return diffDays <= 10 && diffDays >= 0 && realStatus === "active" &&
         (statusFilter === "expiring_soon" ? !isContacted : isContacted);
     }
@@ -362,7 +369,7 @@ export const getExpiringMembers = (members: Member[], contacted: boolean) =>
     const daysUntilExpiration = getDaysUntilExpiration(member.next_payment);
     return daysUntilExpiration <= 10 && daysUntilExpiration >= 0 &&
       getRealMemberStatus(member) === "active" &&
-      Boolean(member.expiring_soon_contacted) === contacted;
+      isExpiringContacted(member) === contacted;
   });
 
 export const getExpiredMembers = (members: Member[]) =>

@@ -139,3 +139,27 @@ test("a plan stays active for the whole day it expires, regardless of the time",
     assert.equal(context.exports.getExpiredMembers([today]).length, 0, at);
   }
 });
+
+test("expiring contact applies only to the expiration it was made for", () => {
+  const groups = (overrides) => helpers.alertRecipients("club", [member("one", overrides)], [], [], []).groups;
+  assert.equal(groups({ expiring_contacted_for: "2026-12-20" }).contacted.length, 1);
+  // Renovó (por ejemplo por QR, que no toca el sí/no): vuelve a sin contactar.
+  assert.equal(groups({ expiring_soon_contacted: true, expiring_contacted_for: "2026-11-20" }).expiring.length, 1);
+  assert.equal(groups({ expiring_soon_contacted: true, expiring_contacted_for: null }).expiring.length, 1);
+  // Sin la columna todavía, sigue valiendo el sí/no anterior.
+  assert.equal(groups({ expiring_soon_contacted: true }).contacted.length, 1);
+});
+
+test("expiring migration keeps current contacts once and is repeatable", async () => {
+  const db = new PGlite();
+  try {
+    await db.exec("create table members (id text primary key, next_payment date, expiring_soon_contacted boolean); insert into members values ('yes','2026-12-20',true), ('no','2026-12-20',false);");
+    const sql = fs.readFileSync("docs/2026-12-16-expiring-contacted-for.sql", "utf8");
+    await db.exec(sql);
+    const read = async () => (await db.query("select id, expiring_contacted_for::text as d from members order by id")).rows;
+    assert.deepEqual(await read(), [{ id: "no", d: null }, { id: "yes", d: "2026-12-20" }]);
+    await db.exec("update members set expiring_contacted_for = null");
+    await db.exec(sql);
+    assert.deepEqual(await read(), [{ id: "no", d: null }, { id: "yes", d: null }]);
+  } finally { await db.close(); }
+});
