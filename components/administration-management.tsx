@@ -11,6 +11,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 
 type Settings = { enabled: boolean; transfer_instructions: string; plan_ids: string[] };
+const AssistantAgentSettings = dynamic(() => import("@/components/assistant-agent-settings").then((m) => m.AssistantAgentSettings), { ssr: false });
 const AlertMessageManagement = dynamic(() => import("@/components/alert-message-management").then((m) => m.AlertMessageManagement), { ssr: false });
 const QRPaymentManagement = dynamic(() => import("@/components/qr-payment-management").then((m) => m.QRPaymentManagement), { ssr: false, loading: () => <p>Cargando pagos QR…</p> });
 const input = "w-full rounded-md border border-slate-300 bg-white p-2 text-slate-950";
@@ -135,6 +136,7 @@ export function AdministrationManagement({ gymId, gymName, plans, members, payme
         { id: "enrollment", label: "Alta nuevo socio QR" },
         { id: "payment", label: "Nuevo pago QR" },
         { id: "messages", label: "Mensajes por alertas" },
+        { id: "assistant", label: "Asistente virtual" },
       ].map((item) => <button key={item.id} type="button" role="tab" aria-selected={tab === item.id}
         onClick={() => setTab(item.id)}
         className={`rounded-lg border px-4 py-3 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 ${tab === item.id
@@ -143,7 +145,7 @@ export function AdministrationManagement({ gymId, gymName, plans, members, payme
         {item.label}
       </button>)}
     </div>
-    {tab === "messages" ? <AlertMessageManagement gymId={gymId} gymName={gymName} members={members} payments={payments} plans={plans} customPlans={customPlans} setMembers={setMembers} setCustomPlans={setCustomPlans} /> : tab === "payment" ? <QRPaymentManagement gymId={gymId} gymName={gymName} plans={plans} onApproved={onApproved} /> : <>
+    {tab === "assistant" ? <AssistantAgentSettings gymId={gymId} /> : tab === "messages" ? <AlertMessageManagement gymId={gymId} gymName={gymName} members={members} payments={payments} plans={plans} customPlans={customPlans} setMembers={setMembers} setCustomPlans={setCustomPlans} /> : tab === "payment" ? <QRPaymentManagement gymId={gymId} gymName={gymName} plans={plans} onApproved={onApproved} /> : <>
       {error && <p role="alert" className="rounded-lg bg-red-50 p-4 text-red-800">{error}</p>}
       {message && <p role="status" className="rounded-lg bg-emerald-50 p-4 text-emerald-900">{message}</p>}
       <div className="grid gap-6 lg:grid-cols-[1fr_1.5fr]">
