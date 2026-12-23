@@ -15,7 +15,7 @@ async function call(gymId: string, body: Record<string, unknown>) {
 }
 
 /** Botón flotante (se puede mover) que abre el chat del asistente virtual. Solo se muestra si el gimnasio lo activó en Administración. */
-export function AssistantAgentWidget({ gymId }: { gymId: string }) {
+export function AssistantAgentWidget({ gymId, onChanged }: { gymId: string; onChanged?: () => void }) {
   const [enabled, setEnabled] = useState(false);
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState<{ r: number; b: number }>({ r: 20, b: 20 });
@@ -65,6 +65,7 @@ export function AssistantAgentWidget({ gymId }: { gymId: string }) {
     try {
       const r = await call(gymId, { op: "confirm", proposal: p });
       setProposal(null); setTurns((prev) => [...prev, { role: "assistant", text: "Hecho: " + r.done }]); add("ok", "✓ Listo: " + r.done);
+      onChanged?.(); window.dispatchEvent(new Event("assistant-agent-changed")); // refresca leads y clases en pantalla
     } catch (e: any) { setProposal(null); setTurns((prev) => [...prev, { role: "assistant", text: "No se pudo guardar." }]); add("err", e.message); }
     setBusy(false);
   };
@@ -99,7 +100,7 @@ export function AssistantAgentWidget({ gymId }: { gymId: string }) {
       <form className="flex gap-2 border-t border-slate-200 p-3" onSubmit={(e) => { e.preventDefault(); void send(); }}>
         <textarea value={text} onChange={(e) => setText(e.target.value)} rows={2} maxLength={3000} placeholder="Ej: creame una clase de cross los martes a las 9"
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void send(); } }}
-          className="flex-1 resize-none rounded-lg border border-slate-300 p-2 text-sm text-slate-950" />
+          className="flex-1 resize-none rounded-lg border border-slate-300 bg-white p-2 text-sm text-slate-900 placeholder:text-slate-400 caret-slate-900" />
         <button type="submit" disabled={busy} className="rounded-lg bg-blue-600 px-4 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50">Enviar</button>
       </form>
     </aside>}
