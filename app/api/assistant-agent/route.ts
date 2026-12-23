@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { createClient as createSupabase } from "@supabase/supabase-js";
 import { authorizeGymRequest } from "@/lib/api-auth";
 import { createClient } from "@/lib/supabase-server";
 import { DEFAULT_SETTINGS, allows, chat, execute, summarize, validInput, verifyProposal, type AgentSettings } from "@/lib/assistant-agent";
@@ -7,18 +8,27 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 const reply = (status: number, body: unknown) => NextResponse.json(body, { status, headers: { "Cache-Control": "no-store" } });
 
-async function load(gymId: string): Promise<{ settings: AgentSettings; ready: boolean }> {
-  const { data, error } = await createClient().from("gym_ai_assistant").select("enabled, allow_classes, allow_leads, instructions").eq("gym_id", gymId).maybeSingle();
-  if (error) return { settings: DEFAULT_SETTINGS, ready: false }; // la tabla todavía no existe: queda apagado
-  return { settings: data ? (data as AgentSettings) : DEFAULT_SETTINGS, ready: true };
+// Cliente con la sesión de quien escribe: las altas de socios pasan por las mismas reglas y permisos que la pantalla.
+const userClient = (request: Request) => createSupabase(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
+  auth: { persistSession: false }, global: { headers: { Authorization: request.headers.get("authorization") ?? "" } } });
+
+async function load(gymId: string): Promise<{ settings: AgentSettings; ready: boolean; members: boolean }> {
+  const db = createClient();
+  let { data, error } = await db.from("gym_ai_assistant").select("enabled, allow_classes, allow_leads, allow_members, instructions").eq("gym_id", gymId).maybeSingle();
+  if (error) { // sin la columna nueva (SQL 004 pendiente) el asistente sigue andando sin altas de socios
+    const old = await db.from("gym_ai_assistant").select("enabled, allow_classes, allow_leads, instructions").eq("gym_id", gymId).maybeSingle();
+    if (old.error) return { settings: DEFAULT_SETTINGS, ready: false, members: false }; // la tabla todavía no existe: queda apagado
+    return { settings: { ...DEFAULT_SETTINGS, ...(old.data ?? {}), allow_members: false } as AgentSettings, ready: true, members: false };
+  }
+  return { settings: data ? ({ ...DEFAULT_SETTINGS, ...data } as AgentSettings) : DEFAULT_SETTINGS, ready: true, members: true };
 }
 
 export async function GET(request: Request) {
   const gymId = new URL(request.url).searchParams.get("gymId") ?? "";
   const auth = await authorizeGymRequest(request, gymId);
   if ("error" in auth) return auth.error;
-  const { settings, ready } = await load(auth.gymId);
-  return reply(200, { settings, ready, aiConfigured: !!process.env.OPENAI_API_KEY });
+  const { settings, ready, members } = await load(auth.gymId);
+  return reply(200, { settings, ready, membersReady: members, aiConfigured: !!process.env.OPENAI_API_KEY });
 }
 
 export async function PUT(request: Request) {
@@ -26,8 +36,10 @@ export async function PUT(request: Request) {
   const auth = await authorizeGymRequest(request, String(body?.gymId ?? ""));
   if ("error" in auth) return auth.error;
   const s = body?.settings;
-  if (!s || typeof s.enabled !== "boolean" || typeof s.allow_classes !== "boolean" || typeof s.allow_leads !== "boolean" || typeof s.instructions !== "string" || s.instructions.length > 2000) return reply(400, { error: "Revisá los datos del asistente." });
-  const { error } = await createClient().from("gym_ai_assistant").upsert({ gym_id: auth.gymId, enabled: s.enabled, allow_classes: s.allow_classes, allow_leads: s.allow_leads, instructions: s.instructions.trim(), updated_at: new Date().toISOString() });
+  if (!s || typeof s.enabled !== "boolean" || typeof s.allow_classes !== "boolean" || typeof s.allow_leads !== "boolean" || (s.allow_members !== undefined && typeof s.allow_members !== "boolean") || typeof s.instructions !== "string" || s.instructions.length > 2000) return reply(400, { error: "Revisá los datos del asistente." });
+  const base = { gym_id: auth.gymId, enabled: s.enabled, allow_classes: s.allow_classes, allow_leads: s.allow_leads, instructions: s.instructions.trim(), updated_at: new Date().toISOString() };
+  let { error } = await createClient().from("gym_ai_assistant").upsert({ ...base, allow_members: s.allow_members === true });
+  if (error && s.allow_members !== true) error = (await createClient().from("gym_ai_assistant").upsert(base)).error; // columna nueva todavía no creada
   if (error) return reply(500, { error: "No se pudo guardar. Falta ejecutar el SQL 003 del asistente virtual." });
   return reply(200, { ok: true });
 }
@@ -43,7 +55,7 @@ export async function POST(request: Request) {
   if (body.op === "chat") {
     if (!validInput(body.messages)) return reply(400, { error: "Solicitud inválida." });
     const { data: gym } = await createClient().from("gyms").select("name").eq("id", auth.gymId).maybeSingle();
-    try { return reply(200, await chat(auth.gymId, gym?.name ?? "el gimnasio", settings, body.messages)); }
+    try { return reply(200, await chat(auth.gymId, gym?.name ?? "el gimnasio", settings, body.messages, userClient(request))); }
     catch (e: any) {
       console.error("assistant_agent_failure", String(e?.message ?? "error").slice(0, 60));
       return reply(503, { error: e?.message === "ai_not_configured" ? "Falta configurar la clave de IA (OPENAI_API_KEY) en el servidor." : "La IA no respondió. Probá de nuevo." });
@@ -53,12 +65,13 @@ export async function POST(request: Request) {
     let action; try { action = verifyProposal(auth.gymId, body.proposal, Date.now()); } catch { return reply(503, { error: "El asistente no está configurado en el servidor." }); }
     if (!action) return reply(400, { error: "La propuesta venció. Pedímelo de nuevo." });
     if (!allows(settings, action.kind)) return reply(403, { error: "Esa acción está desactivada en la configuración." });
-    try { await execute(createClient(), auth.gymId, action); }
+    try { await execute(createClient(), auth.gymId, action, Date.now(), userClient(request)); }
     catch (e: any) {
       const m = String(e?.message);
       console.error("assistant_agent_write_failure", m.slice(0, 40));
       if (m === "exists") return reply(409, { error: "Eso ya existe en el sistema. No se guardó nada." });
-      if (m === "is_member") return reply(409, { error: "Ese celular ya es de un socio. No se guardó nada." });
+      if (m === "is_member") return reply(409, { error: "Ese celular o cédula ya es de un socio. No se guardó nada." });
+      if (m === "plan_changed") return reply(409, { error: "El plan cambió de precio o duración mientras tanto. Pedímelo de nuevo. No se guardó nada." });
       return reply(502, { error: "No se pudo guardar en el sistema. No se guardó nada." });
     }
     return reply(200, { ok: true, done: summarize(action) });
