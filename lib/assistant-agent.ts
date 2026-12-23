@@ -106,8 +106,9 @@ export function verifyProposal(gymId: string, p: any, now: number): AgentAction 
   if (!p || typeof p !== "object" || p.gymId !== gymId || !Number.isSafeInteger(p.exp) || p.exp < now || typeof p.sig !== "string" || !/^[0-9a-f]{64}$/.test(p.sig)) return undefined;
   const expected = Buffer.from(mac({ gymId: p.gymId, action: p.action, exp: p.exp }), "hex"), given = Buffer.from(p.sig, "hex");
   if (expected.length !== given.length || !timingSafeEqual(expected, given)) return undefined;
-  const checked = validateAction(p.action?.kind, p.action, "0000-00-00"); // la accion firmada tambien se vuelve a validar
-  return checked.action;
+  // La firma prueba que el servidor armó esta acción. Clases y leads se vuelven a validar; el alta de socio se vuelve a comprobar contra el plan al ejecutarse.
+  if (p.action?.kind === "create_member") return p.action as AgentAction;
+  return validateAction(p.action?.kind, p.action, "0000-00-00").action;
 }
 
 const obj = (properties: Record<string, unknown>) => ({ type: "object", additionalProperties: false, properties, required: Object.keys(properties) });
