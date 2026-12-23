@@ -77,6 +77,12 @@ export function ClassManagement({ gymId }: { gymId: string }) {
     else setTemplates((data ?? []) as ClassTemplate[]);
     setLoading(false);
   };
+  useEffect(() => { // el asistente virtual puede crear clases: se vuelven a leer
+    const refresh = () => { void load(); };
+    window.addEventListener("assistant-agent-changed", refresh);
+    return () => window.removeEventListener("assistant-agent-changed", refresh);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [gymId]);
 
   useEffect(() => { void load(); }, [gymId]);
 

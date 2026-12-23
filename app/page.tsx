@@ -1237,7 +1237,7 @@ export default function GymManagementSystem() {
 
   return (
     <div className="min-h-screen bg-gray-50">
-      {gymData?.id && <AssistantAgentWidget key={gymData.id} gymId={gymData.id} />}
+      {gymData?.id && <AssistantAgentWidget key={gymData.id} gymId={gymData.id} onChanged={() => loadData(gymData.id)} />}
       {/* Header */}
       <header className="bg-white shadow-sm border-b">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
