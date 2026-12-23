@@ -71,7 +71,8 @@ export async function POST(request: Request) {
       console.error("assistant_agent_write_failure", m.slice(0, 40));
       if (m === "exists") return reply(409, { error: "Eso ya existe en el sistema. No se guardó nada." });
       if (m === "is_member") return reply(409, { error: "Ese celular o cédula ya es de un socio. No se guardó nada." });
-      if (m === "has_balance") return reply(409, { error: "Ese socio tiene saldo pendiente: el pago lo debe registrar una persona en Pagos. No se guardó nada." });
+      if (m === "has_balance") return reply(409, { error: "Ese socio tiene saldo pendiente: pedime cobrar el saldo. No se guardó nada." });
+      if (m === "balance_changed") return reply(409, { error: "El saldo del socio cambió mientras tanto. Pedímelo de nuevo. No se guardó nada." });
       if (m === "plan_changed") return reply(409, { error: "El plan cambió de precio o duración mientras tanto. Pedímelo de nuevo. No se guardó nada." });
       return reply(502, { error: "No se pudo guardar en el sistema. No se guardó nada." });
     }
