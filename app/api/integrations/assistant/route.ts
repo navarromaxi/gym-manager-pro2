@@ -5,7 +5,7 @@ export const dynamic = 'force-dynamic';
 
 const operations: Record<string, string[]> = {
   catalog: [], lookup: ['phone'], upsert: ['phone','name','interest','referral'],
-  schedule: ['phone','slotId'], attendance: ['phone','attended'], close: ['phone']
+  schedule: ['phone','slotId'], attendance: ['phone','attended'], close: ['phone'], status: ['phone','state']
 };
 const reply = (status: number, body: unknown) => Response.json(body, {
   status, headers: { 'Cache-Control': 'no-store' }
@@ -39,6 +39,7 @@ export async function POST(request: Request): Promise<Response> {
       || Object.entries(a.referral).some(([k,v]) => !['sourceId','sourceUrl','ctwaClid'].includes(k) || typeof v!=='string' || v.length>1000))) return reply(400,{error:'invalid_referral'});
     if (op === 'schedule' && (typeof a.slotId !== 'string' || !a.slotId || a.slotId.length>300)) return reply(400,{error:'invalid_slot'});
     if (op === 'attendance' && typeof a.attended !== 'boolean') return reply(400,{error:'invalid_attendance'});
+    if (op === 'status' && a.state !== 'inactive' && a.state !== 'active') return reply(400,{error:'invalid_request'});
     const key = request.headers.get('idempotency-key');
     if (!['catalog','lookup'].includes(op) && (!key || !/^[\x21-\x7e]{1,200}$/.test(key))) return reply(400,{error:'idempotency_required'});
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
