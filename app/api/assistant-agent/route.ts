@@ -2,10 +2,12 @@ import { NextResponse } from "next/server";
 import { createClient as createSupabase } from "@supabase/supabase-js";
 import { authorizeGymRequest } from "@/lib/api-auth";
 import { createClient } from "@/lib/supabase-server";
+import { MAX_AUDIO_BYTES, transcribeRequest } from "@/lib/voice-transcribe";
 import { DEFAULT_SETTINGS, allows, chat, execute, summarize, validInput, verifyProposal, type AgentSettings } from "@/lib/assistant-agent";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 const reply = (status: number, body: unknown) => NextResponse.json(body, { status, headers: { "Cache-Control": "no-store" } });
 
 // Cliente con la sesión de quien escribe: las altas de socios pasan por las mismas reglas y permisos que la pantalla.
@@ -45,6 +47,18 @@ export async function PUT(request: Request) {
 }
 
 export async function POST(request: Request) {
+  // Dictado por voz: multipart con el audio. Se transcribe y se devuelve solo el texto (el audio no se guarda).
+  if ((request.headers.get("content-type") ?? "").includes("multipart/form-data")) {
+    const length = Number(request.headers.get("content-length"));
+    if (!Number.isFinite(length) || length <= 0 || length > MAX_AUDIO_BYTES + 20000) return reply(413, { error: "El audio es demasiado largo (máximo 3 minutos)." });
+    const form = await request.formData().catch(() => null);
+    if (!form) return reply(400, { error: "Solicitud inválida." });
+    const auth = await authorizeGymRequest(request, String(form.get("gymId") ?? ""));
+    if ("error" in auth) return auth.error;
+    if (!(await load(auth.gymId)).settings.enabled) return reply(403, { error: "El asistente virtual está apagado en este gimnasio." });
+    const r = await transcribeRequest(form, process.env.OPENAI_API_KEY);
+    return "error" in r ? reply(r.status, { error: r.error }) : reply(200, { text: r.text });
+  }
   const raw = await request.text();
   if (raw.length > 60000) return reply(413, { error: "El mensaje es demasiado largo." });
   let body: any; try { body = JSON.parse(raw); } catch { return reply(400, { error: "Solicitud inválida." }); }
